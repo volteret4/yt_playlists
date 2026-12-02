@@ -42,3 +42,14 @@ El título de una canción casi nunca es substring del nombre de un torrent
 `services/dieta_sonora/airsonic_clean_csv.py`/`qbittorrent_cleaner_csv.py`
 (que sí comparan contra nombres de torrent, pero a nivel de álbum), aquí
 solo se usa biblioteca local + Airsonic.
+
+## Playlists que desaparecen
+
+Si YouTube responde 404 `playlistNotFound` (playlist borrada o hecha
+privada), `youtube_client` lanza `PlaylistNotFound` y `sync_all()` marca
+`playlists.gone_at`, imprime una línea informativa y no la vuelve a pedir.
+Sus canciones se conservan. Volver a añadirla (`add_playlist`/`add_user`)
+pone `gone_at` a NULL. La línea no lleva palabras que `ofelia_avisos` tome
+por error (`error`, `fallo`, `failed`…). Cualquier otro fallo sigue saliendo
+como `fallo en playlist N: …` y avisa. Columna creada con migración en
+`db.init_db()`.

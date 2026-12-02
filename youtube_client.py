@@ -25,10 +25,16 @@ class YouTubeError(Exception):
     pass
 
 
+class PlaylistNotFound(YouTubeError):
+    """La playlist ya no existe en YouTube (borrada o hecha privada)."""
+
+
 def _get(endpoint: str, **params) -> dict:
     params["key"] = API_KEY
     resp = requests.get(f"{BASE}/{endpoint}", params=params, timeout=15)
     if not resp.ok:
+        if resp.status_code == 404 and "playlistNotFound" in resp.text:
+            raise PlaylistNotFound(params.get("playlistId") or params.get("id") or "")
         raise YouTubeError(f"{endpoint} -> HTTP {resp.status_code}: {resp.text[:300]}")
     return resp.json()
 

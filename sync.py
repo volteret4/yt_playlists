@@ -35,7 +35,7 @@ def add_user(handle_or_url: str) -> int:
     for pl in yt.list_playlists(info["channel_id"]):
         conn.execute(
             "INSERT INTO playlists (playlist_id, user_id, title, item_count) VALUES (?,?,?,?) "
-            "ON CONFLICT(playlist_id) DO UPDATE SET title=excluded.title, item_count=excluded.item_count",
+            "ON CONFLICT(playlist_id) DO UPDATE SET title=excluded.title, item_count=excluded.item_count, gone_at=NULL",
             (pl["playlist_id"], user_id, pl["title"], pl["item_count"]),
         )
     conn.commit()
@@ -61,7 +61,7 @@ def add_playlist(playlist_url_or_id: str) -> int:
 
     conn.execute(
         "INSERT INTO playlists (playlist_id, user_id, title, item_count) VALUES (?,?,?,?) "
-        "ON CONFLICT(playlist_id) DO UPDATE SET title=excluded.title, item_count=excluded.item_count",
+        "ON CONFLICT(playlist_id) DO UPDATE SET title=excluded.title, item_count=excluded.item_count, gone_at=NULL",
         (meta["playlist_id"], user_id, meta["title"], meta["item_count"]),
     )
     conn.commit()
@@ -113,12 +113,23 @@ def sync_playlist(playlist_row_id: int, local_index: set | None = None) -> None:
 def sync_all() -> None:
     local_index = _load_local_index()
     conn = get_conn()
-    playlist_ids = [r["id"] for r in conn.execute("SELECT id FROM playlists")]
+    playlist_ids = [r["id"] for r in conn.execute("SELECT id FROM playlists WHERE gone_at IS NULL")]
     conn.close()
     print(f"Resincronizando {len(playlist_ids)} playlists...")
     for pid in playlist_ids:
         try:
             sync_playlist(pid, local_index)
+        except yt.PlaylistNotFound:
+            # Borrada o privada en YouTube: no es un fallo del job. Se marca
+            # una vez y no se vuelve a pedir (volver a añadirla la reactiva).
+            # Ojo: este mensaje no debe contener palabras que ofelia_avisos
+            # tome por error (error, fallo, failed...).
+            conn = get_conn()
+            row = conn.execute("SELECT title FROM playlists WHERE id = ?", (pid,)).fetchone()
+            conn.execute("UPDATE playlists SET gone_at = ? WHERE id = ?", (_now(), pid))
+            conn.commit()
+            conn.close()
+            print(f"  playlist {pid} «{row['title']}» ya no existe en YouTube: se deja de sincronizar")
         except Exception as e:
             print(f"  fallo en playlist {pid}: {e}")
     print("Hecho.")

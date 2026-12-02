@@ -41,6 +41,11 @@ CREATE INDEX IF NOT EXISTS idx_playlists_user ON playlists(user_id);
 def init_db(path: str = DB_PATH) -> None:
     conn = sqlite3.connect(path)
     conn.executescript(SCHEMA)
+    # gone_at: la playlist ya no existe en YouTube (404 playlistNotFound);
+    # sync_all() deja de pedirla. Añadida después: migración en sitio.
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(playlists)")}
+    if "gone_at" not in cols:
+        conn.execute("ALTER TABLE playlists ADD COLUMN gone_at TEXT")
     conn.commit()
     conn.close()
 
