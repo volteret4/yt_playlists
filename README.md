@@ -2,7 +2,7 @@
 
 Web para seguir usuarios de YouTube, ver sus playlists y comprobar qué
 canciones de cada una ya tienes en tu colección local. Parte de
-[repeat-one](https://github.com/volteret4/repeat-one).
+[tumtumpa](https://github.com/volteret4/tumtumpa).
 
 ## Cómo funciona
 
@@ -69,7 +69,7 @@ Los datos que genera (bases, cachés) se quedan en esta misma carpeta, fuera de 
 
 ## Actualizaciones automáticas
 
-El `docker-compose.yml` trae su propia [Ofelia](https://github.com/mcuadros/ofelia), que lanza dentro del contenedor los mismos trabajos y a las mismas horas que en REPEAT-ONE (formato con segundos: `seg min hora día mes día-semana`, hora de `TZ`, por defecto Europe/Madrid):
+El `docker-compose.yml` trae su propia [Ofelia](https://github.com/mcuadros/ofelia), que lanza dentro del contenedor los mismos trabajos y a las mismas horas que en tumtumpa (formato con segundos: `seg min hora día mes día-semana`, hora de `TZ`, por defecto Europe/Madrid):
 
 | Trabajo | Cuándo | Qué lanza |
 |---|---|---|
@@ -77,4 +77,4 @@ El `docker-compose.yml` trae su propia [Ofelia](https://github.com/mcuadros/ofel
 
 Para cambiar una hora, edita su etiqueta `ofelia.job-exec.<trabajo>.schedule` en `docker-compose.yml` y vuelve a hacer `docker compose up -d`. Para lanzarlo a mano: `docker compose exec <servicio> <orden>`. Para no tener actualizaciones automáticas: `docker compose stop ofelia`.
 
-Esta Ofelia solo ve los contenedores de este repo (etiqueta `repeat-one.ofelia`), así que puedes tener varios módulos instalados por separado sin que se pisen. Necesita el socket de Docker en solo lectura.
+Esta Ofelia solo ve los contenedores de este repo (etiqueta `tumtumpa.ofelia`), así que puedes tener varios módulos instalados por separado sin que se pisen. Necesita el socket de Docker en solo lectura.
