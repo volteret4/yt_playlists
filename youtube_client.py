@@ -29,12 +29,21 @@ class PlaylistNotFound(YouTubeError):
     """La playlist ya no existe en YouTube (borrada o hecha privada)."""
 
 
+class QuotaExceeded(YouTubeError):
+    """Cuota diaria de la Data API agotada (se renueva a medianoche del Pacífico).
+
+    La cuota es del proyecto de Google Cloud, no de este servicio: la comparten
+    todos los que usan la misma clave/proyecto."""
+
+
 def _get(endpoint: str, **params) -> dict:
     params["key"] = API_KEY
     resp = requests.get(f"{BASE}/{endpoint}", params=params, timeout=15)
     if not resp.ok:
         if resp.status_code == 404 and "playlistNotFound" in resp.text:
             raise PlaylistNotFound(params.get("playlistId") or params.get("id") or "")
+        if resp.status_code == 403 and ("quotaExceeded" in resp.text or "dailyLimitExceeded" in resp.text):
+            raise QuotaExceeded(endpoint)
         raise YouTubeError(f"{endpoint} -> HTTP {resp.status_code}: {resp.text[:300]}")
     return resp.json()
 
