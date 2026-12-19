@@ -7,7 +7,7 @@ Uso:
     python3 sync.py --playlist <id_interno>  # resincroniza una sola playlist
 """
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import youtube_client as yt
 from db import get_conn
@@ -15,6 +15,9 @@ from ownership import _load_local_index, check_ownership
 from parse_title import parse_title
 
 _SKIP_TITLES = {"Private video", "Deleted video"}
+# Si una playlist lleva más de esto sin sincronizarse (p. ej. porque la cuota
+# se agota cada día antes de llegar a ella), sync_all() avisa como fallo.
+STALE_HOURS = 72
 
 
 def _now() -> str:
@@ -113,10 +116,14 @@ def sync_playlist(playlist_row_id: int, local_index: set | None = None) -> None:
 def sync_all() -> None:
     local_index = _load_local_index()
     conn = get_conn()
-    playlist_ids = [r["id"] for r in conn.execute("SELECT id FROM playlists WHERE gone_at IS NULL")]
+    # Las que llevan más tiempo sin sincronizar, primero: si la cuota se agota
+    # a mitad, la siguiente pasada empieza por las que se quedaron sin hacer.
+    playlist_ids = [r["id"] for r in conn.execute(
+        "SELECT id FROM playlists WHERE gone_at IS NULL "
+        "ORDER BY last_synced_at IS NOT NULL, last_synced_at, id")]
     conn.close()
     print(f"Resincronizando {len(playlist_ids)} playlists...")
-    for pid in playlist_ids:
+    for n, pid in enumerate(playlist_ids):
         try:
             sync_playlist(pid, local_index)
         except yt.PlaylistNotFound:
@@ -130,10 +137,30 @@ def sync_all() -> None:
             conn.commit()
             conn.close()
             print(f"  playlist {pid} «{row['title']}» ya no existe en YouTube: se deja de sincronizar")
+        except yt.QuotaExceeded:
+            # La cuota es del proyecto de Google y la gastan también otros
+            # servicios: no tiene sentido seguir pidiendo (cada playlist daría
+            # otro 403). Una sola línea, sin palabras de error; si se repite
+            # días seguidos, el aviso lo da _check_stale().
+            print(f"  cuota diaria de YouTube agotada: quedan {len(playlist_ids) - n} playlists "
+                  "para la próxima pasada")
+            break
         except Exception as e:
             print(f"  fallo en playlist {pid}: {e}")
+    _check_stale()
     print("Hecho.")
 
+
+def _check_stale() -> None:
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=STALE_HOURS)).isoformat()
+    conn = get_conn()
+    n = conn.execute(
+        "SELECT COUNT(*) FROM playlists WHERE gone_at IS NULL "
+        "AND (last_synced_at IS NULL OR last_synced_at < ?)", (cutoff,)).fetchone()[0]
+    conn.close()
+    if n:
+        print(f"  fallo: {n} playlists llevan más de {STALE_HOURS} h sin sincronizar "
+              "(¿cuota de YouTube agotada todos los días?)")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
