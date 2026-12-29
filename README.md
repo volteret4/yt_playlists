@@ -2,7 +2,9 @@
 
 Web para seguir usuarios de YouTube, ver sus playlists y comprobar qué
 canciones de cada una ya tienes en tu colección local. Parte de
-[tumtumpa](https://github.com/volteret4/tumtumpa).
+[tumtumpa](https://github.com/volteret4/tumtumpa-web).
+
+**[Instalación](#instalación)** · **[Uso](#uso)** · [Documentación](https://volteret4.github.io/docs/proyectos/yt_playlists/)
 
 ## Cómo funciona
 
@@ -44,6 +46,10 @@ PORT=5000
 
 ## Uso
 
+En la web, añade un usuario o una playlist de YouTube con los formularios de arriba. Cada canción indica si ya la tienes; al pulsarla se abre el panel con el vídeo y su información.
+
+Sin Docker, desde la terminal:
+
 ```bash
 pip install -r requirements.txt
 python3 sync.py --all      # resincroniza todo lo seguido (job diario en producción)
@@ -53,10 +59,10 @@ python3 server.py          # web en 0.0.0.0:5000
 Añadir usuarios/playlists sueltas se hace desde la propia web (formularios
 arriba de la lista), que llaman a `sync.add_user()`/`sync.add_playlist()`.
 
-## Instalación con Docker Compose
+## Instalación
 
 ```bash
-cp .env.example .env
+git clone https://github.com/volteret4/yt_playlists.git && cd yt_playlists && cp .env.example .env
 ```
 
 Rellena `.env` (credenciales y carpetas de tu equipo) y arranca:
@@ -64,6 +70,8 @@ Rellena `.env` (credenciales y carpetas de tu equipo) y arranca:
 ```bash
 docker compose up -d --build
 ```
+
+Se abre en <http://localhost:8772>.
 
 Los datos que genera (bases, cachés) se quedan en esta misma carpeta, fuera de git.
 
